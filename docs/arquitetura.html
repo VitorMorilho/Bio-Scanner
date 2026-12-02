@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arquitetura do BioScanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* VOICE work: technical explainer for the developer who owns the code
+   IDEA a field-guide plate of the app's anatomy: each flow drawn as a labelled specimen
+   PICTURE one hand-drawn SVG per flow; the layered architecture leads the first screen
+   COLOUR white / forest night, deep forest header band, coral-snake red for UI, green for domain, ochre for data
+   TYPE Archivo condensed for titles, Archivo for text, JetBrains Mono for class names
+   LAYOUT header band with section links, then full-width figures, class lists in auto-fit columns; diagrams scroll sideways on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1512);--ink:light-dark(#14201a,#e6eee8);--mut:light-dark(#56655d,#9aaba1);--line:light-dark(#dde4df,#26322c);--soft:light-dark(#f3f6f4,#151d19);--forest:light-dark(#0e3b2c,#0a2a20);--ui:light-dark(#c8371f,#ff7a5c);--dom:light-dark(#12704d,#4cc38f);--dat:light-dark(#9a6b06,#e0b44a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--forest);color:#f2f7f3;padding-bottom:0}
+header h1{font-stretch:78%;font-weight:800;font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+header p{max-width:68ch;margin:0 0 24px;color:#cfe0d5;font-size:17px}
+.rings{height:10px;background:repeating-linear-gradient(90deg,#d8341c 0 44px,#111 44px 52px,#f4efe0 52px 60px,#111 60px 68px);margin-top:28px}
+nav{position:relative;background:var(--bg);border-bottom:1px solid var(--line);z-index:5}
+nav .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:6px max(5vw,16px)}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:6px;font-size:15px;min-height:44px;display:flex;align-items:center}
+nav a:hover,nav a:focus-visible{background:var(--soft);outline:2px solid transparent}
+nav a:focus-visible{outline:2px solid var(--dom)}
+@media(min-width:900px){nav{position:sticky;top:0}}
+section{border-bottom:1px solid var(--line)}
+h2{font-stretch:80%;font-weight:750;font-size:clamp(26px,3.2vw,34px);line-height:1.1;letter-spacing:-.015em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:72ch;margin:0 0 20px;color:var(--ink)}
+.lead code,li code,td code,figcaption code{font:500 .88em "JetBrains Mono",monospace;background:var(--soft);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+figure{margin:0 0 24px}
+.scroll{overflow-x:auto}
+.dg{display:block;width:100%;height:auto;min-width:760px;color:var(--mut)}
+.dg text{font-family:Archivo,system-ui,sans-serif}
+.dg .t{font-size:13px;font-weight:700;fill:var(--ink)}
+.dg .t.i{font-style:italic}
+.dg .s{font-size:11.5px;fill:var(--mut)}
+.dg .l{font-size:11.5px;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.dg .bl{font-size:12px;font-weight:700;fill:var(--mut)}
+.dg .bs{font-size:11px;fill:var(--mut)}
+.dg .e{fill:none;stroke:currentColor;stroke-width:1.4}
+.dg .e.d{stroke-dasharray:5 4}
+.dg rect.n{stroke-width:1.5}
+.dg .cn{font-size:12px;fill:var(--ink)}
+.dg .ct{font-size:11px;fill:var(--mut)}
+.dg .cu{fill:var(--mut);font-style:italic}
+.dg .th{font-size:11px;fill:var(--mut)}
+figcaption{color:var(--mut);font-size:14px;margin-top:8px;max-width:80ch}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 16px;font-size:14px;color:var(--mut)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{width:16px;height:12px;border-radius:3px;border:1.5px solid;display:inline-block}
+.legend b{display:inline-block;width:26px;border-top:1.5px dashed var(--mut)}
+.k-ui{color:var(--ui)}.k-dom{color:var(--dom)}.k-dat{color:var(--dat)}.k-plat{color:var(--ink)}.k-ext{color:var(--mut)}
+.legend i.k-ui,.legend i.k-dom,.legend i.k-dat,.legend i.k-plat{background:color-mix(in srgb,currentColor 14%,var(--bg))}
+.legend i.k-ext{border-style:dashed}
+.cls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:4px 32px;list-style:none;padding:0;margin:0}
+.cls li{padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.cls li b{display:block;font:500 13.5px "JetBrains Mono",monospace;overflow-wrap:anywhere}
+.cls li.k-ui b{color:var(--ui)}.cls li.k-dom b{color:var(--dom)}.cls li.k-dat b{color:var(--dat)}
+.cls li span{color:var(--ink)}
+.note{background:var(--soft);border-radius:8px;padding:12px 16px;margin:0 0 20px;max-width:80ch;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;color:var(--mut);font-size:14px}
+footer{color:var(--mut);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>Como o BioScanner funciona, classe por classe</h1>
+  <p>App Kotlin Multiplatform: telas, regras e dados ficam no módulo <b>shared</b> e rodam no Android e no iOS. O fluxo principal transforma uma foto em um registro (data, hora e local), que é sincronizado com a nuvem quando o usuário faz login. Um glossário offline reúne cerca de 380 espécies de serpentes do Brasil.</p>
+ </div>
+ <div class="rings" aria-hidden="true"></div>
+</header>
+<nav aria-label="Seções"><div class="scroll">
+ <a href="#visao">Visão geral</a><a href="#inicio">Inicialização</a><a href="#banco">Banco de dados</a><a href="#navegacao">Navegação</a><a href="#registro">Registrar foto</a><a href="#nuvem">Nuvem</a><a href="#login">Login</a><a href="#glossario">Glossário</a><a href="#classificador">Classificador</a><a href="#update">Atualização</a><a href="#plataformas">Android × iOS</a>
+</div></nav>
+
+<main>
+<section id="visao" class="band"><div class="wrap">
+ <h2>Três camadas: as telas chamam os casos de uso, e o domínio não depende de mais nada</h2>
+ <p class="lead"><b>presentation</b> mostra o estado; <b>domain</b> guarda as regras e as interfaces (os “ports”); <b>data</b> implementa essas interfaces com Room, assets e Supabase. O módulo <code>app</code> só inicia o app e fornece o que depende do Android.</p>
+ <div class="legend">
+  <span><i class="k-ui"></i>Tela ou ViewModel</span><span><i class="k-dom"></i>Domínio (em itálico: interface)</span><span><i class="k-dat"></i>Dados e implementações</span><span><i class="k-plat"></i>Plataforma e Koin</span><span><i class="k-ext"></i>Fora do app</span><span><b></b>implementa</span>
+ </div>
+ <figure><div class="scroll"><svg class="dg" id="d-arch" role="img" aria-label="Camadas app, presentation, domain e data, e as setas entre elas"></svg></div>
+ <figcaption>As setas de dados apontam para cima (implementa), e as do domínio nunca apontam para presentation ou data. É isso que permite trocar o Room, o Supabase ou o classificador sem mexer nas telas.</figcaption></figure>
+ <ul class="cls">
+  <li class="k-dom"><b>Species · Observation · CaptureMetadata</b><span>Modelos puros: espécie, registro do usuário e quando/onde a foto foi tirada (<code>GeoPoint</code>, <code>MetadataOrigin</code> PHOTO/DEVICE).</span></li>
+  <li class="k-dom"><b>RiskLevel · ColorPattern · Region</b><span>Enums e modelos do glossário: nível de risco, padrão de cor e estado (UF).</span></li>
+  <li class="k-dom"><b>SpeciesRepository · ObservationRepository · RegionRepository</b><span>Interfaces que as telas e os casos de uso usam para ler e gravar dados.</span></li>
+  <li class="k-dat"><b>BioScannerDatabase</b><span>Banco Room KMP com três tabelas: <code>species</code>, <code>species_region</code> e <code>observation</code> (dados do usuário, que mudam só com migration).</span></li>
+ </ul>
+</div></section>
+
+<section id="inicio" class="band"><div class="wrap">
+ <h2>Ao abrir o app, o Koin monta todas as peças e o banco se preenche com as espécies</h2>
+ <p class="lead"><code>BioScannerApplication</code> chama <code>startKoin</code> com quatro módulos. Quando o banco abre, o <code>SeedingCallback</code> compara o hash do seed com o último hash salvo e, se for diferente, recria só as tabelas de espécies. Os registros do usuário não são tocados.</p>
+ <figure><div class="scroll"><svg class="dg" id="d-init" role="img" aria-label="Application inicia o Koin, que carrega quatro módulos; o banco é criado e o seed é carregado se o hash mudou"></svg></div>
+ <figcaption>O <code>ObservationSyncCoordinator</code> também nasce aqui (<code>createdAtStart</code>) e dispara a primeira sincronização.</figcaption></figure>
+ <ul class="cls">
+  <li class="k-dat"><b>sharedModule</b><span>Tudo que é comum: CoroutineScope do app, banco e DAOs, repositórios, casos de uso, cliente Supabase, <code>AuthRepository</code>.</span></li>
+  <li class="k-dat"><b>androidPlatformModule</b><span>Fornece o que o shared pede: <code>PhotoStorage</code>, <code>CaptureMetadataProvider</code>, <code>ResourceReader</code>, <code>SeedVersionStore</code>, <code>SupabaseConfig</code>, <code>AppConfig</code>.</span></li>
+  <li class="k-dat"><b>SpeciesSeedLoader · SpeciesSeedDto</b><span>Lê e converte <code>assets/seed/species_seed.json</code> em entidades.</span></li>
+  <li class="k-dat"><b>SeedVersionStore</b><span>Guarda o hash do último seed (SharedPreferences / NSUserDefaults).</span></li>
+ </ul>
+</div></section>
+
+<section id="banco" class="band"><div class="wrap">
+ <h2>Três tabelas no aparelho; só a de registros guarda dados do usuário</h2>
+ <p class="lead">O banco local é o <code>bioscanner.db</code> (Room KMP, versão 5, com SQLite embutido nas duas plataformas). <code>species</code> e <code>species_region</code> são apagadas e recriadas a partir dos assets sempre que o seed muda. Já a <code>observation</code> só muda com <code>Migration</code>, porque guarda os registros do usuário.</p>
+ <figure><div class="scroll"><svg class="dg" id="d-db" role="img" aria-label="Tabelas species, species_region e observation do Room, com suas colunas"></svg></div>
+ <figcaption><code>?</code> marca coluna que aceita nulo. As colunas curadas da espécie ficam nulas até alguém preencher o <code>especies.csv</code>, e a tela esconde a seção vazia. <code>otherNames</code> e <code>colorPatterns</code> são listas separadas por <code>|</code>. Em cinza estão as colunas que sobraram do fluxo de análise que foi retirado: <code>status</code> é sempre <code>SAVED</code>. <code>observation.speciesId</code> não é FK de propósito, porque o reseed apaga e recria as espécies.</figcaption></figure>
+ <figure><div class="scroll"><svg class="dg" id="d-cloud" role="img" aria-label="Tabelas do Supabase: auth.users, profiles e observations, e o bucket de fotos"></svg></div>
+ <figcaption>No Supabase (pasta <code>supabase/migrations/</code>), toda tabela com dados do usuário referencia <code>auth.users(id) ON DELETE CASCADE</code> e é protegida por RLS. O bucket não tem cascade, então a Edge Function <code>delete-account</code> apaga as fotos antes de excluir a conta.</figcaption></figure>
+ <h2 style="font-size:24px;margin-top:8px">Como cada coluna do registro vai para a nuvem</h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>observation (aparelho)</th><th>observations (Supabase)</th><th>Observação</th></tr></thead>
+  <tbody>
+   <tr><td><code>remoteId</code></td><td><code>id</code> uuid</td><td>Gerado no app; garante upload idempotente</td></tr>
+   <tr><td><code>userId</code></td><td><code>user_id</code> uuid</td><td>Nulo = registro feito sem conta</td></tr>
+   <tr><td><code>photoPath</code></td><td>bucket <code>observations/&lt;user_id&gt;/&lt;id&gt;.jpg</code></td><td>Vai como arquivo, não como coluna</td></tr>
+   <tr><td><code>takenAt</code>, <code>createdAt</code></td><td><code>taken_at</code>, <code>created_at</code> bigint</td><td>Epoch em milissegundos</td></tr>
+   <tr><td><code>takenAtOrigin</code>, <code>locationOrigin</code></td><td><code>taken_at_origin</code>, <code>location_origin</code></td><td><code>PHOTO</code> ou <code>DEVICE</code> (check no servidor)</td></tr>
+   <tr><td><code>latitude</code>, <code>longitude</code></td><td><code>latitude</code>, <code>longitude</code> double</td><td>Faixas validadas por check</td></tr>
+   <tr><td><code>id</code>, <code>syncState</code></td><td></td><td>Existem só no aparelho</td></tr>
+   <tr><td></td><td><code>uploaded_at</code> timestamptz</td><td>Preenchido pelo servidor</td></tr>
+   <tr><td><code>status</code>, <code>speciesId</code>, <code>confidence</code></td><td></td><td>Sem uso; não sobem</td></tr>
+  </tbody>
+ </table></div>
+ <ul class="cls" style="margin-top:20px">
+  <li class="k-dat"><b>v1 → v2</b><span><code>species</code> ganha os campos curados e surge <code>species_region</code>. Da v1 o banco pode ser recriado do zero (só havia seed).</span></li>
+  <li class="k-dat"><b>v2 → v3 (MIGRATION_2_3)</b><span>Cria <code>observation</code>. A partir daqui, só migration.</span></li>
+  <li class="k-dat"><b>v3 → v4 (MIGRATION_3_4)</b><span><code>species.colorPatterns</code>, com default <code>''</code>.</span></li>
+  <li class="k-dat"><b>v4 → v5 (MIGRATION_4_5)</b><span><code>remoteId</code> (índice único), <code>userId</code> e <code>syncState</code> com default <code>'LOCAL'</code>.</span></li>
+  <li class="k-dat"><b>SpeciesDao · ObservationDao</b><span>Consultas: busca de espécies, join por UF (<code>SpeciesInRegion</code>), registros por usuário e estado, <code>adoptOrphans</code>.</span></li>
+  <li class="k-dat"><b>shared/schemas/</b><span>JSON exportado de cada versão; o <code>MigrationTest</code> valida as migrations contra ele.</span></li>
+ </ul>
+</div></section>
+
+<section id="navegacao" class="band"><div class="wrap">
+ <h2>A barra inferior tem três abas, e cada tela abre suas telas de detalhe</h2>
+ <p class="lead">As rotas estão em <code>Routes</code> e o grafo em <code>BioScannerNavGraph</code>. A URI da foto vai codificada dentro da rota (<code>encodeRouteArgument</code>) e o ViewModel a lê pelo <code>SavedStateHandle</code>.</p>
+ <figure><div class="scroll"><svg class="dg" id="d-nav" role="img" aria-label="Intro leva à Home, que abre Captura, Glossário e Meus registros; cada um abre suas telas de detalhe"></svg></div>
+ <figcaption>Depois de salvar, o RegisterScreen volta direto para Meus registros.</figcaption></figure>
+</div></section>
+
+<section id="registro" class="band"><div class="wrap">
+ <h2>Uma foto vira um registro: metadados, estado e gravação, sem esperar a nuvem</h2>
+ <p class="lead">A câmera (CameraX) grava no MediaStore; a galeria usa o Photo Picker. O <code>RegisterViewModel</code> descobre quando e onde a foto foi tirada e mostra a origem de cada dado. Ao tocar em “Salvar nos meus registros”, o caso de uso copia a foto, grava no Room e só pede a sincronização, sem esperar.</p>
+ <figure><div class="scroll"><svg class="dg" id="d-reg" role="img" aria-label="Fluxo da captura até salvar o registro"></svg></div>
+ <figcaption>Foto da câmera: hora atual e GPS do aparelho. Foto da galeria: EXIF, ou o aparelho como alternativa. O Photo Picker do Android costuma remover a localização do EXIF.</figcaption></figure>
+ <ul class="cls">
+  <li class="k-ui"><b>CaptureScreen · CaptureViewModel</b><span>Tela <code>expect/actual</code>. No Android: <code>CameraPreviewView</code> + <code>CameraPermissionHandler</code> (a câmera é opcional).</span></li>
+  <li class="k-ui"><b>RegisterViewModel · RegisterUiState</b><span>Carrega os metadados, pede a localização, chama <code>send()</code> e emite <code>saved</code> com o id.</span></li>
+  <li class="k-dom"><b>RegisterObservationUseCase</b><span>Copia a foto, cria o registro e chama <code>requestSync()</code>.</span></li>
+  <li class="k-dat"><b>InternalPhotoStorage</b><span>Copia para <code>filesDir/observations/</code>, reduz para 1600 px e corrige a rotação (a URI do picker expira).</span></li>
+  <li class="k-dat"><b>AndroidCaptureMetadataProvider</b><span>Lê o EXIF e o <code>LocationManager</code> (sem Play Services).</span></li>
+  <li class="k-dat"><b>ObservationRepositoryImpl · ObservationDao</b><span>Grava a <code>ObservationEntity</code>; sem login fica <code>LOCAL</code>, com login fica <code>PENDING_UPLOAD</code>.</span></li>
+ </ul>
+</div></section>
+
+<section id="nuvem" class="band"><div class="wrap">
+ <h2>Com login, a nuvem manda: a sincronização segue sempre quatro passos</h2>
+ <p class="lead">Sem conta, nada sai do aparelho. Com conta, o <code>ObservationSyncCoordinator</code> chama o <code>ObservationSync</code> ao abrir o app, ao fazer login e quando alguém chama <code>requestSync()</code>. Não há sincronização com o app fechado.</p>
+ <figure><div class="scroll"><svg class="dg" id="d-sync" role="img" aria-label="Gatilhos disparam o coordinator, que roda os quatro passos do ObservationSync via Supabase"></svg></div>
+ <figcaption>O upload é idempotente: o <code>remoteId</code> é um uuid gerado no app, e a foto vai para <code>observations/&lt;userId&gt;/&lt;remoteId&gt;.jpg</code>.</figcaption></figure>
+ <figure><div class="scroll"><svg class="dg" id="d-state" role="img" aria-label="Estados de sincronização de um registro"></svg></div>
+ <figcaption>Ciclo de vida de um registro (<code>SyncState</code>). No login, <code>adoptOrphans</code> passa os registros <code>LOCAL</code> para a conta como <code>PENDING_UPLOAD</code>. Um registro apagado com login fica oculto até a exclusão ser enviada.</figcaption></figure>
+</div></section>
+
+<section id="login" class="band"><div class="wrap">
+ <h2>O login é opcional e tudo passa por uma única interface, AuthRepository</h2>
+ <p class="lead">O <code>AuthViewModel</code> percorre os <code>AuthStep</code> (entrar, criar conta, código, esqueci a senha, redefinir) e termina quando <code>currentUser</code> deixa de ser nulo. Os erros chegam como <code>AuthException(AuthError)</code>. Sem as chaves em <code>local.properties</code>, o erro é <code>NOT_CONFIGURED</code> e o resto do app continua funcionando.</p>
+ <figure><div class="scroll"><svg class="dg" id="d-auth" role="img" aria-label="Telas de login e de registros usam AuthRepository, implementado pelo Supabase"></svg></div>
+ <figcaption>Para sair, o <code>SignOutUseCase</code> sincroniza antes; se algo não subiu, devolve <code>HasPendingUploads</code> e a tela pede confirmação. O <code>DeleteAccountUseCase</code> apaga primeiro no servidor (Edge Function <code>delete-account</code>) e só depois os dados locais.</figcaption></figure>
+</div></section>
+
+<section id="glossario" class="band"><div class="wrap">
+ <h2>As espécies vêm de um script e ficam offline no aparelho</h2>
+ <p class="lead"><code>tools/data/build_species_data.py</code> consulta GBIF e iNaturalist e lê o <code>especies.csv</code> curado à mão. Ele gera o seed, o mapa dos estados e as fotos. O app nunca busca espécies na internet.</p>
+ <figure><div class="scroll"><svg class="dg" id="d-glo" role="img" aria-label="Do script aos assets, ao banco, aos repositórios, aos ViewModels e às telas do glossário"></svg></div>
+ <figcaption>O mapa por região é desenhado em Canvas a partir de <code>br_states.json</code> (não vem do Room). A lista de espécies de cada estado é um join no Room. Tocar em uma espécie abre o SpeciesDetailScreen.</figcaption></figure>
+ <ul class="cls">
+  <li class="k-dat"><b>SpeciesEntity · SpeciesRegionEntity</b><span>Tabela plana de espécies + join N:N espécie × UF com contagem de ocorrências no GBIF.</span></li>
+  <li class="k-dat"><b>SpeciesMapper</b><span>Entidade → <code>Species</code>, com <code>RiskLevel</code> e <code>ColorPattern</code>.</span></li>
+  <li class="k-dom"><b>SpeciesSearch</b><span>Regra de busca e filtro (nome popular, científico, cor).</span></li>
+  <li class="k-ui"><b>RegionMap · Projection</b><span>Desenha os 27 estados; responde a toques no mapa e aos chips de UF.</span></li>
+  <li class="k-ui"><b>SpeciesCard · VenomousBadge · DisclaimerBanner</b><span>Componentes reutilizados; o aviso de segurança é obrigatório.</span></li>
+  <li class="k-ui"><b>ImageLoader · ImageCache</b><span>Carrega as fotos dos assets com um cache LRU pequeno, sem biblioteca de imagem.</span></li>
+ </ul>
+</div></section>
+
+<section id="classificador" class="band"><div class="wrap">
+ <h2>O classificador está pronto para receber o modelo, mas nenhuma tela o usa</h2>
+ <p class="note">O fluxo de identificação foi retirado. Quando existirem o <code>.tflite</code> e o <code>labels.txt</code>, basta trocar uma linha no <code>classifierModule</code>: de <code>MockImageClassifier</code> para <code>TfLiteImageClassifier</code>. O limiar de confiança fica em <code>ClassificationConfig.MIN_CONFIDENCE_THRESHOLD</code> (0,65, provisório).</p>
+ <figure><div class="scroll"><svg class="dg" id="d-cls" role="img" aria-label="Caso de uso usa ImageClassifier, implementado hoje pelo mock e no futuro pelo TFLite"></svg></div>
+ <figcaption>O resultado é um <code>ClassificationResult</code> com a lista de <code>ClassificationCandidate</code>; o <code>ConfidenceBadge</code> está pronto para exibi-lo.</figcaption></figure>
+</div></section>
+
+<section id="update" class="band"><div class="wrap">
+ <h2>Builds de release procuram uma versão nova no GitHub</h2>
+ <figure><div class="scroll"><svg class="dg" id="d-upd" role="img" aria-label="UpdateViewModel consulta o GitHub e mostra o UpdatePrompt"></svg></div>
+ <figcaption>Consulta a lista de releases, porque <code>/releases/latest</code> ignora as prereleases. Em builds de debug, <code>UPDATE_REPOSITORY</code> fica vazio e nada é consultado.</figcaption></figure>
+</div></section>
+
+<section id="plataformas" class="band"><div class="wrap">
+ <h2>O que muda entre Android e iOS são só as implementações das interfaces</h2>
+ <p class="lead">No <code>commonMain</code> não entra <code>java.*</code> nem <code>android.*</code>. Arquivos por plataforma terminam em <code>.android.kt</code> ou <code>.ios.kt</code>.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Peça comum</th><th>Android</th><th>iOS</th></tr></thead>
+  <tbody>
+   <tr><td><code>PhotoStorage</code></td><td><code>InternalPhotoStorage</code></td><td><code>IosPhotoStorage</code></td></tr>
+   <tr><td><code>CaptureMetadataProvider</code></td><td><code>AndroidCaptureMetadataProvider</code></td><td><code>IosCaptureMetadataProvider</code></td></tr>
+   <tr><td><code>ImageLoader</code></td><td><code>AndroidImageLoader</code> (BitmapFactory + EXIF)</td><td><code>IosImageLoader</code> (Skia)</td></tr>
+   <tr><td><code>ResourceReader</code>, <code>SeedVersionStore</code></td><td><code>AndroidPlatform</code></td><td><code>IosPlatform</code></td></tr>
+   <tr><td><code>PlatformCredentialsCleaner</code></td><td><code>GoogleCredentialCleaner</code></td><td><code>None</code> (por enquanto)</td></tr>
+   <tr><td><code>CaptureScreen</code></td><td>CameraX + Photo Picker</td><td>TODO(iOS)</td></tr>
+   <tr><td><code>rememberLocationPermissionState</code>, <code>rememberGoogleSignIn</code></td><td>Permissões Android, Credential Manager</td><td>TODO(iOS)</td></tr>
+   <tr><td><code>formatDateTime</code>, <code>logWarning</code>/<code>logError</code></td><td><code>Formatting.android.kt</code>, <code>Log.android.kt</code></td><td><code>Formatting.ios.kt</code>, <code>Log.ios.kt</code></td></tr>
+   <tr><td>Entrada do app</td><td><code>BioScannerApplication</code> + <code>MainActivity</code></td><td><code>iOSApp.swift</code> → <code>MainViewController</code> (Koin com <code>iosPlatformModule</code>)</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+</main>
+<footer class="band"><div class="wrap">Feito a partir do código em <code>workspace/BioScanner</code> e do CLAUDE.md do projeto, em dezembro de 2026.</div></footer>
+
+<script>
+{
+const N=(id,x,y,w,k,t,s,h)=>({id,x,y,w,k,t,s,h:h||56});
+const D={
+arch:{W:960,H:520,bands:[[10,88,'app/','Android'],[112,96,'presentation','shared'],[222,96,'domain','shared'],[332,96,'data','shared'],[442,70,'fora do app','']],
+ n:[N('app1',130,26,185,'plat','BioScannerApplication','startKoin()'),N('act',337,26,185,'plat','MainActivity','tema + NavGraph'),N('ios',544,26,185,'plat','iOSApp.swift','→ MainViewController'),N('aimpl',751,26,185,'dat','Implementações Android','fotos, GPS, Google, update'),
+  N('scr',130,132,280,'ui','Telas (Compose)','HomeScreen, CaptureScreen, Records…'),N('vm',470,132,260,'ui','ViewModels','expõem StateFlow<UiState>'),
+  N('mod',130,242,180,'dom','Modelos','Species, Observation…'),N('uc',350,242,190,'dom','Casos de uso','RegisterObservation, SignOut…'),N('port',600,242,336,'dom*','Interfaces (ports)','ObservationRepository, PhotoStorage, Auth…'),
+  N('seed',130,352,180,'dat','Seed (assets)','species_seed.json, fotos'),N('room',350,352,190,'dat','Room (SQLite)','species · observation'),N('repo',600,352,336,'dat','Repositórios + Sync','SpeciesRepositoryImpl, ObservationSync…'),
+  N('supa',600,452,336,'ext','Supabase (nuvem)','Auth · tabela observations · bucket',50)],
+ e:[['act','scr','hospeda',{as:'b',bs:'t',x:400}],['ios','scr','',{pts:[[560,82],[560,105],[420,105],[420,132]]}],['scr','vm','observa'],['vm','uc','chama',{as:'b',bs:'t',x:500}],['uc','mod','usa',{as:'l',bs:'r'}],['uc','port','depende'],
+  ['aimpl','port','',{as:'b',bs:'t',x:843,d:1}],['repo','port','',{as:'t',bs:'b',x:768,d:1}],['seed','room','popula'],['repo','room','grava',{as:'l',bs:'r'}],['repo','supa','HTTPS',{as:'b',bs:'t',x:768}]]},
+init:{W:960,H:300,
+ n:[N('app',20,124,190,'plat','BioScannerApplication','onCreate()'),N('koin',250,124,140,'plat','startKoin','Koin'),
+  N('sm',430,16,230,'plat','sharedModule','banco, repositórios, Supabase'),N('pm',430,88,230,'plat','androidPlatformModule','fotos, GPS, config'),N('cm',430,160,230,'plat','classifierModule','MockImageClassifier'),N('vmm',430,232,230,'plat','viewModelModule','todos os ViewModels'),
+  N('db',710,16,230,'dat','BioScannerDatabase','Room, 3 tabelas'),N('scb',710,116,230,'dat','SeedingCallback','onOpen: compara o hash'),N('sl',710,216,230,'dat','SpeciesSeedLoader','lê species_seed.json')],
+ e:[['app','koin',''],['koin','sm',''],['koin','pm',''],['koin','cm',''],['koin','vmm',''],['sm','db','cria'],['db','scb','abre',{as:'b',bs:'t',x:825}],['scb','sl','hash mudou',{as:'b',bs:'t',x:825}]]},
+nav:{W:960,H:390,
+ n:[N('intro',20,146,140,'ui','IntroScreen','1ª abertura'),N('home',200,146,150,'ui','HomeScreen','barra inferior'),
+  N('cap',420,20,170,'ui','CaptureScreen','aba Registrar'),N('glo',420,146,170,'ui','GlossaryScreen','aba Glossário'),N('rec',420,272,170,'ui','RecordsScreen','aba Meus registros'),
+  N('reg',640,20,170,'ui','RegisterScreen','data, hora e local'),N('sd',640,146,170,'ui','SpeciesDetailScreen','ficha da espécie'),N('od',640,240,200,'ui','ObservationDetailScreen','',48),N('auth',640,304,200,'ui','AuthScreen','',48)],
+ e:[['intro','home',''],['home','cap',''],['home','glo',''],['home','rec',''],['cap','reg','foto'],['glo','sd','toque'],['rec','od',''],['rec','auth',''],
+  ['reg','rec','salvar → Meus registros',{pts:[[810,48],[900,48],[900,372],[505,372],[505,328]],lx:700,ly:372}]]},
+reg:{W:960,H:480,
+ n:[N('cap',20,20,190,'ui','CaptureScreen','câmera ou galeria'),N('cvm',250,20,210,'ui','CaptureViewModel','CapturedPhoto(uri, fromCamera)'),N('route',500,20,190,'ui','Routes.register','uri vai na rota'),N('rvm',730,20,210,'ui','RegisterViewModel','lê a rota (SavedStateHandle)'),
+  N('region',500,150,190,'dom*','RegionRepository','estado pelo GPS'),N('meta',730,150,210,'dom*','CaptureMetadataProvider','EXIF ou hora + GPS atuais'),
+  N('uc',270,290,230,'dom','RegisterObservationUseCase','retorna o id do registro'),
+  N('ps',20,410,210,'dom*','PhotoStorage.import','cópia 1600 px, rotação certa'),N('repo',270,410,230,'dom*','ObservationRepository','create → ObservationDao'),N('sync',540,410,210,'dom*','ObservationSyncer','requestSync(): só com login'),N('done',790,410,150,'ui','RecordsScreen','evento saved')],
+ e:[['cap','cvm',''],['cvm','route',''],['route','rvm',''],['rvm','meta','1. metadados',{as:'b',bs:'t',x:880}],['rvm','region','2. estado',{pts:[[760,76],[760,118],[595,118],[595,150]]}],
+  ['rvm','uc','3. send()',{pts:[[940,48],[952,48],[952,250],[385,250],[385,290]],lx:660,ly:250}],
+  ['uc','ps','foto',{pts:[[300,346],[300,378],[125,378],[125,410]]}],['uc','repo','salva',{as:'b',bs:'t',x:385}],['uc','sync','avisa',{pts:[[470,346],[470,378],[645,378],[645,410]]}],
+  ['uc','done','id → saved',{pts:[[500,318],[865,318],[865,410]],lx:700,ly:318}]]},
+sync:{W:960,H:370,
+ n:[N('t1',20,30,160,'plat','Abrir o app','',48),N('t2',20,110,160,'plat','Fazer login','',48),N('t3',20,190,160,'plat','requestSync()','',48),
+  N('co',215,102,220,'dat','ObservationSyncCoordinator','dispara a sync',64),N('os',480,102,190,'dat','ObservationSync','mutex; a nuvem manda',64),
+  N('s1',720,20,220,'dat','1. Envia exclusões','PENDING_DELETE'),N('s2',720,98,220,'dat','2. Envia novos','foto → bucket, linha → tabela'),N('s3',720,176,220,'dat','3. Baixa o que falta','PhotoStorage.save'),N('s4',720,254,220,'dat','4. Limpa os removidos','SYNCED que sumiram da nuvem'),
+  N('rem',465,300,220,'dat','SupabaseObservationRemote','implementa ObservationRemote'),N('supa',215,300,200,'ext','Supabase','tabela + bucket observations')],
+ e:[['t1','co',''],['t2','co',''],['t3','co',''],['co','os',''],['os','s1',''],['os','s2',''],['os','s3',''],['os','s4',''],['os','rem','usa',{as:'b',bs:'t',x:575}],['rem','supa','HTTPS',{as:'l',bs:'r'}]]},
+state:{W:960,H:260,
+ n:[N('n1',20,16,200,'ext','Novo registro sem login','',48),N('n2',300,16,200,'ext','Novo registro com login','',48),
+  N('L',20,110,200,'dom','LOCAL','',52),N('PU',300,110,200,'dom','PENDING_UPLOAD','',52),N('SY',580,110,160,'dom','SYNCED','',52),N('PD',790,110,150,'dom','PENDING_DELETE','',52),N('rm',790,200,150,'ext','Apagado','',44)],
+ e:[['n1','L','salvo',{as:'b',bs:'t',x:120}],['n2','PU','salvo',{as:'b',bs:'t',x:400}],['L','PU','login'],['PU','SY','enviado'],['SY','PD','apagar'],['PD','rm','sync',{as:'b',bs:'t',x:865}],
+  ['SY','rm','sumiu da nuvem',{pts:[[660,162],[660,222],[790,222]]}]]},
+auth:{W:960,H:360,
+ n:[N('as',20,30,160,'ui','AuthScreen','e-mail ou Google'),N('avm',220,30,190,'ui','AuthViewModel','passos AuthStep'),N('ar',450,30,190,'dom*','AuthRepository','currentUser, signIn…'),N('sar',690,30,250,'dat','SupabaseAuthRepository','supabase-kt; sessão salva'),
+  N('gs',20,140,170,'ui','rememberGoogleSignIn','Credential Manager'),N('val',220,140,190,'dom','CredentialsValidation','senha: 8+, letra e número'),N('supa',690,140,170,'ext','Supabase Auth','+ Edge Function'),
+  N('rec',20,255,170,'ui','RecordsViewModel','cartão do usuário'),N('so',230,220,190,'dom','SignOutUseCase','sincroniza antes',52),N('da',230,290,190,'dom','DeleteAccountUseCase','servidor, depois local',52),N('cl',690,250,250,'dat','GoogleCredentialCleaner','PlatformCredentialsCleaner')],
+ e:[['as','avm',''],['avm','ar','usa'],['sar','ar','',{as:'l',bs:'r',d:1}],['avm','val','',{as:'b',bs:'t',x:315}],['avm','gs','',{pts:[[240,86],[240,113],[105,113],[105,140]]}],
+  ['sar','supa','HTTPS',{as:'b',bs:'t',x:775}],['sar','cl','ao sair',{as:'b',bs:'t',x:900}],['rec','so',''],['rec','da',''],
+  ['so','ar','signOut()',{pts:[[420,246],[520,246],[520,86]],lx:470,ly:246}],['da','ar','deleteAccount()',{pts:[[420,316],[590,316],[590,86]],lx:505,ly:316}]]},
+glo:{W:960,H:470,
+ n:[N('py',20,20,220,'ext','build_species_data.py','GBIF, iNaturalist, CSV'),N('as',270,20,200,'dat','assets/','seed, mapa, fotos .webp'),N('scb',500,20,200,'dat','SeedingCallback','ao abrir o banco'),N('room',730,20,210,'dat','Room','species + species_region'),
+  N('rr',270,150,200,'dat','AssetRegionRepository','lê br_states.json'),N('sri',500,150,200,'dat','SpeciesRepositoryImpl','SpeciesMapper'),N('dao',730,150,210,'dat','SpeciesDao','consultas SQL'),
+  N('rvm',270,280,200,'ui','RegionViewModel','estado escolhido'),N('ssvm',500,280,200,'ui','SpeciesSearchViewModel','SpeciesSearch'),N('sdvm',730,280,210,'ui','SpeciesDetailViewModel','GetSpeciesByIdUseCase'),
+  N('gl',20,400,220,'ui','GlossaryScreen','abas espécie / região'),N('rs',270,400,200,'ui','RegionSection','RegionMap (27 estados)'),N('ss',500,400,200,'ui','SpeciesSearchSection','busca por nome'),N('sd',730,400,210,'ui','SpeciesDetailScreen','ficha + aviso de segurança')],
+ e:[['py','as',''],['as','scb',''],['scb','room',''],['as','rr','lê',{as:'b',bs:'t',x:370}],['room','dao','',{as:'b',bs:'t',x:835}],['dao','sri','',{as:'l',bs:'r'}],
+  ['rr','rvm','',{as:'b',bs:'t',x:320}],['sri','rvm','',{pts:[[540,206],[540,243],[420,243],[420,280]]}],['sri','ssvm','',{as:'b',bs:'t',x:600}],['sri','sdvm','',{pts:[[680,206],[680,243],[800,243],[800,280]]}],
+  ['rvm','rs','',{as:'b',bs:'t',x:370}],['ssvm','ss','',{as:'b',bs:'t',x:600}],['sdvm','sd','',{as:'b',bs:'t',x:835}],['gl','rs','']]},
+cls:{W:960,H:200,
+ n:[N('uc',20,76,270,'dom','ClassifyAndLookupSpeciesUseCase','→ ClassificationResult'),N('ic',360,76,200,'dom*','ImageClassifier','interface do modelo'),
+  N('mock',650,20,290,'dat','MockImageClassifier','ligado hoje no Koin (resultado falso)'),N('tfl',650,130,290,'ext','TfLiteImageClassifier','esqueleto: espera o .tflite')],
+ e:[['uc','ic','usa'],['mock','ic','',{as:'l',bs:'r',d:1}],['tfl','ic','',{as:'l',bs:'r',d:1}]]},
+upd:{W:960,H:100,
+ n:[N('up',20,22,190,'ui','UpdatePrompt','abre o APK'),N('uvm',270,22,190,'ui','UpdateViewModel','só em release'),N('chk',520,22,190,'dat','GitHubUpdateChecker','→ AppUpdate'),N('gh',770,22,170,'ext','GitHub Releases','lista de versões')],
+ e:[['uvm','up','mostra',{as:'l',bs:'r'}],['uvm','chk','pergunta'],['chk','gh','HTTPS']]}
+};
+const COL={ui:'var(--ui)',dom:'var(--dom)',dat:'var(--dat)',plat:'var(--ink)',ext:'var(--mut)'};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const anchor=(n,side,o)=>side==='t'?[o.x??n.x+n.w/2,n.y]:side==='b'?[o.x??n.x+n.w/2,n.y+n.h]:side==='l'?[n.x,o.y??n.y+n.h/2]:[n.x+n.w,o.y??n.y+n.h/2];
+const route=(A,B,o)=>{
+ if(o.pts)return o.pts;
+ let as=o.as,bs=o.bs;
+ if(!as){if(B.x>=A.x+A.w){as='r';bs='l'}else if(B.y>=A.y+A.h){as='b';bs='t'}else if(B.x+B.w<=A.x){as='l';bs='r'}else{as='t';bs='b'}}
+ const a=anchor(A,as,o),b=anchor(B,bs,o),va='tb'.includes(as),vb='tb'.includes(bs);
+ if(va&&vb){if(a[0]===b[0])return[a,b];const m=(a[1]+b[1])/2;return[a,[a[0],m],[b[0],m],b]}
+ if(!va&&!vb){if(a[1]===b[1])return[a,b];const m=(a[0]+b[0])/2;return[a,[m,a[1]],[m,b[1]],b]}
+ return va?[a,[a[0],b[1]],b]:[a,[b[0],a[1]],b];
+};
+const draw=(id,d)=>{
+ const s=document.getElementById('d-'+id);if(!s)return;
+ s.setAttribute('viewBox',`0 0 ${d.W} ${d.H}`);
+ const by={};d.n.forEach(n=>by[n.id]=n);
+ let h=`<defs><marker id="ar-${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>`;
+ (d.bands||[]).forEach(([y,bh,l,sub])=>{h+=`<rect x="0" y="${y}" width="${d.W}" height="${bh}" rx="6" fill="var(--soft)"/><text class="bl" x="16" y="${y+bh/2-2}">${esc(l)}</text>`+(sub?`<text class="bs" x="16" y="${y+bh/2+14}">${esc(sub)}</text>`:'')});
+ let labels='';
+ d.e.forEach(([a,b,l,o={}])=>{
+  const p=route(by[a],by[b],o);
+  h+=`<path class="e${o.d?' d':''}" d="M${p.map(q=>q.join(',')).join('L')}" marker-end="url(#ar-${id})"/>`;
+  if(l){let lx=o.lx,ly=o.ly;if(lx==null){let best=0;for(let i=1;i<p.length;i++){const len=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);if(len>best){best=len;lx=(p[i][0]+p[i-1][0])/2;ly=(p[i][1]+p[i-1][1])/2}}}
+   labels+=`<text class="l" x="${lx}" y="${ly+4}" text-anchor="middle">${esc(l)}</text>`}
+ });
+ d.n.forEach(n=>{
+  const k=n.k.replace('*',''),c=COL[k],ext=k==='ext',cx=n.x+n.w/2;
+  h+=`<g><rect class="n" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8" fill="${ext?'var(--bg)':`color-mix(in srgb,${c} 13%,var(--bg))`}" stroke="${c}"${ext?' stroke-dasharray="5 4"':''}/>`;
+  h+=n.s?`<text class="t${n.k.includes('*')?' i':''}" x="${cx}" y="${n.y+n.h/2-4}" text-anchor="middle" data-w="${n.w-16}">${esc(n.t)}</text><text class="s" x="${cx}" y="${n.y+n.h/2+13}" text-anchor="middle" data-w="${n.w-16}">${esc(n.s)}</text>`
+         :`<text class="t${n.k.includes('*')?' i':''}" x="${cx}" y="${n.y+n.h/2+4.5}" text-anchor="middle" data-w="${n.w-16}">${esc(n.t)}</text>`;
+  h+='</g>';
+ });
+ s.innerHTML=h+labels;
+ s.querySelectorAll('text[data-w]').forEach(t=>{const max=+t.dataset.w;try{if(t.getComputedTextLength()>max){t.setAttribute('textLength',max);t.setAttribute('lengthAdjust','spacingAndGlyphs')}}catch(e){}});
+};
+const T={
+db:{W:960,H:470,
+ t:[{id:'sp',x:20,y:20,w:320,k:'dat',t:'species',s:'vem do seed',c:[['id','TEXT · PK'],['scientificName','TEXT'],['popularName','TEXT?'],['family','TEXT'],['category','TEXT'],['venomous','BOOLEAN'],['riskLevel','TEXT'],['description','TEXT?'],['geographicDistribution','TEXT?'],['firstAidProcedure','TEXT?'],['referenceImagePath','TEXT?'],['classifierLabel','TEXT?'],['gbifKey','INTEGER?'],['otherNames','TEXT (lista |)'],['dentition','TEXT?'],['diet','TEXT?'],['activityPeriod','TEXT?'],['defensiveBehavior','TEXT?'],['imageCredit','TEXT?'],['colorPatterns','TEXT (lista |)']]},
+  {id:'sr',x:390,y:20,w:220,k:'dat',t:'species_region',s:'N:N',c:[['speciesId','TEXT · PK · FK'],['regionId','TEXT · PK'],['occurrences','INTEGER']]},
+  {id:'br',x:390,y:190,w:220,k:'ext',t:'br_states.json',s:'asset, não é tabela',c:[['sigla (UF)','27 estados'],['nome','texto'],['contorno','polígono']]},
+  {id:'ob',x:660,y:20,w:280,k:'dat',t:'observation',s:'dados do usuário',c:[['id','INTEGER · PK auto'],['photoPath','TEXT'],['takenAt','INTEGER (ms)'],['takenAtOrigin','TEXT'],['latitude','REAL?'],['longitude','REAL?'],['locationOrigin','TEXT?'],['createdAt','INTEGER (ms)'],['remoteId','TEXT? · único'],['userId','TEXT?'],['syncState','TEXT = LOCAL'],['status','TEXT',1],['speciesId','TEXT?',1],['confidence','REAL?',1]]}],
+ l:[[['sp',0,'r'],['sr',0,'l'],'1 : N'],[['sr',1,'l'],['br',0,'l'],'UF',{d:1,mx:365}]]},
+cloud:{W:960,H:252,
+ t:[{id:'pf',x:20,y:20,w:280,k:'dat',t:'profiles',s:'criada por trigger',c:[['id','uuid · PK · FK'],['display_name','text'],['created_at','timestamptz'],['updated_at','timestamptz']]},
+  {id:'us',x:350,y:20,w:250,k:'ext',t:'auth.users',s:'gerida pelo Supabase',c:[['id','uuid · PK'],['email','text'],['…','']]},
+  {id:'bk',x:350,y:150,w:250,k:'ext',t:'Storage: observations',s:'bucket',c:[['<userId>/<remoteId>.jpg','foto']]},
+  {id:'os',x:650,y:20,w:290,k:'dat',t:'observations',s:'RLS por usuário',c:[['id','uuid · PK'],['user_id','uuid · FK'],['taken_at','bigint'],['taken_at_origin','text'],['latitude','double?'],['longitude','double?'],['location_origin','text?'],['created_at','bigint'],['uploaded_at','timestamptz']]}],
+ l:[[['pf',0,'r'],['us',0,'l'],'1 : 1'],[['os',1,'l'],['us',0,'r'],'N : 1']]}
+};
+const tables=(id,d)=>{
+ const s=document.getElementById('d-'+id);if(!s)return;
+ s.setAttribute('viewBox',`0 0 ${d.W} ${d.H}`);
+ const by={};d.t.forEach(t=>{t.h=34+t.c.length*20+8;by[t.id]=t});
+ const ry=(t,i)=>t.y+34+i*20+10;
+ let h=`<defs><marker id="ar-${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>`,labels='';
+ d.l.forEach(([[ta,ia,sa],[tb,ib,sb],l,o={}])=>{
+  const A=by[ta],B=by[tb],a=[sa==='r'?A.x+A.w:A.x,ry(A,ia)],b=[sb==='r'?B.x+B.w:B.x,ry(B,ib)];
+  const mx=o.mx??(a[0]+b[0])/2,p=a[1]===b[1]?[a,b]:[a,[mx,a[1]],[mx,b[1]],b];
+  h+=`<path class="e${o.d?' d':''}" d="M${p.map(q=>q.join(',')).join('L')}" marker-end="url(#ar-${id})"/>`;
+  if(l){const lx=p.length===2?(a[0]+b[0])/2:mx,ly=p.length===2?a[1]-8:(a[1]+b[1])/2;labels+=`<text class="l" x="${lx}" y="${ly+4}" text-anchor="middle">${esc(l)}</text>`}
+ });
+ d.t.forEach(t=>{
+  const c=COL[t.k],ext=t.k==='ext';
+  h+=`<rect class="n" x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" rx="8" fill="var(--bg)" stroke="${c}"${ext?' stroke-dasharray="5 4"':''}/>`;
+  h+=`<path d="M${t.x+.75},${t.y+34}V${t.y+8}Q${t.x+.75},${t.y+.75} ${t.x+8},${t.y+.75}H${t.x+t.w-8}Q${t.x+t.w-.75},${t.y+.75} ${t.x+t.w-.75},${t.y+8}V${t.y+34}Z" fill="${ext?'var(--soft)':`color-mix(in srgb,${c} 16%,var(--bg))`}"/>`;
+  h+=`<text class="t" x="${t.x+10}" y="${t.y+22}">${esc(t.t)}</text><text class="th" x="${t.x+t.w-10}" y="${t.y+22}" text-anchor="end">${esc(t.s)}</text>`;
+  t.c.forEach(([n,ty,u],i)=>{const y=ry(t,i);
+   if(i)h+=`<line x1="${t.x+10}" x2="${t.x+t.w-10}" y1="${y-10}" y2="${y-10}" stroke="var(--line)"/>`;
+   h+=`<text class="cn${u?' cu':''}" x="${t.x+10}" y="${y+4}">${esc(n)}</text><text class="ct${u?' cu':''}" x="${t.x+t.w-10}" y="${y+4}" text-anchor="end">${esc(u?ty+' · sem uso':ty)}</text>`});
+ });
+ s.innerHTML=h+labels;
+};
+const all=()=>{Object.keys(D).forEach(k=>draw(k,D[k]));Object.keys(T).forEach(k=>tables(k,T[k]))};
+all();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(all);
+}
+</script>
+</body>
+</html>

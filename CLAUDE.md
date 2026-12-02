@@ -71,6 +71,10 @@ works as JDK: `export JAVA_HOME=/snap/android-studio/current/jbr`.
 
 ## Architecture
 
+Diagrams of every flow and of the database (Room + Supabase, with columns) are in
+`docs/arquitetura.html` (notes in `docs/arquitetura.md`). They are hand-drawn, not generated:
+when a schema, flow or class name changes, update them in the same change.
+
 - Modules: `app` (Android app, applicationId/namespace `com.bioscanner`: UI, ViewModels, and Android
   implementations of platform ports) and `shared` (Kotlin Multiplatform library — android + iosArm64
   + iosSimulatorArm64 — with `domain/`, `data/` (Room KMP, seed/regions parsing, repositories) and
@@ -131,7 +135,7 @@ works as JDK: `export JAVA_HOME=/snap/android-studio/current/jbr`.
   storage permission on scoped-storage-era Android. Gallery uses
   `ActivityResultContracts.PickVisualMedia()` (modern photo picker). Camera permission is
   optional at runtime — if denied, gallery picking still works.
-- Local database: Room KMP v3 (`shared/.../data/local/db/`, schemas in `shared/schemas/`), with
+- Local database: Room KMP, schema version 5 (`shared/.../data/local/db/`, schemas in `shared/schemas/`), with
   `BundledSQLiteDriver` on both platforms; common config in `BioScannerDatabase.configure()`,
   per-platform builders `androidDatabaseBuilder`/`iosDatabaseBuilder`. Migrations use the
   `SQLiteConnection` API (not `SupportSQLiteDatabase`). Tables: flat `species` table (every field 1:1 with a
