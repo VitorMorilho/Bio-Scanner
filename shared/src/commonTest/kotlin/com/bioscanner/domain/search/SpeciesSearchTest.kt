@@ -1,9 +1,12 @@
 package com.bioscanner.domain.search
 
 import com.bioscanner.domain.model.ColorPattern
+import com.bioscanner.domain.model.Dentition
 import com.bioscanner.domain.model.RiskLevel
 import com.bioscanner.domain.model.Species
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
@@ -23,6 +26,7 @@ class SpeciesSearchTest {
         referenceImagePath = null,
         otherNames = listOf("Surucucu-tapete"),
         colorPatterns = setOf(ColorPattern.VARIEGATED),
+        dentition = "solenóglifa",
     )
 
     @Test
@@ -64,5 +68,28 @@ class SpeciesSearchTest {
     @Test
     fun `species without patterns only show with no filter`() {
         assertFalse(jararacucu.copy(colorPatterns = emptySet()).hasAnyPattern(setOf(ColorPattern.UNIFORM)))
+    }
+
+    @Test
+    fun `dentition is read from the seed text, ignoring case`() {
+        assertEquals(Dentition.SOLENOGLYPHOUS, Dentition.fromValue("Solenóglifa"))
+        assertEquals(Dentition.AGLYPHOUS, Dentition.fromValue(" áglifa "))
+        assertNull(Dentition.fromValue(null))
+        assertNull(Dentition.fromValue("sem presas"))
+    }
+
+    @Test
+    fun `dentition filter matches any of the selected types`() {
+        assertTrue(jararacucu.hasAnyDentition(emptySet()))
+        assertTrue(jararacucu.hasAnyDentition(setOf(Dentition.SOLENOGLYPHOUS)))
+        assertTrue(jararacucu.hasAnyDentition(setOf(Dentition.PROTEROGLYPHOUS, Dentition.SOLENOGLYPHOUS)))
+        assertFalse(jararacucu.hasAnyDentition(setOf(Dentition.AGLYPHOUS, Dentition.OPISTHOGLYPHOUS)))
+    }
+
+    @Test
+    fun `species without dentition only show with no filter`() {
+        val unknown = jararacucu.copy(dentition = null)
+        assertTrue(unknown.hasAnyDentition(emptySet()))
+        assertFalse(unknown.hasAnyDentition(setOf(Dentition.AGLYPHOUS)))
     }
 }

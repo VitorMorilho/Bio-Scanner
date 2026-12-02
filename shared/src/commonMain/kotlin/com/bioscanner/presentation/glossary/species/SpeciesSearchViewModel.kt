@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bioscanner.domain.model.ColorPattern
+import com.bioscanner.domain.model.Dentition
 import com.bioscanner.domain.model.Species
 import com.bioscanner.domain.repository.SpeciesRepository
+import com.bioscanner.domain.search.hasAnyDentition
 import com.bioscanner.domain.search.hasAnyPattern
 import com.bioscanner.domain.search.matches
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,11 +19,13 @@ private const val KEY_QUERY = "query"
 
 // Guardado como texto ("GREEN,LINED"): String é salvável em qualquer plataforma.
 private const val KEY_PATTERNS = "patterns"
+private const val KEY_DENTITIONS = "dentitions"
 
 data class SpeciesSearchUiState(
     val loading: Boolean = true,
     val query: String = "",
     val selectedPatterns: Set<ColorPattern> = emptySet(),
+    val selectedDentitions: Set<Dentition> = emptySet(),
     val results: List<Species> = emptyList(),
     val total: Int = 0,
 )
@@ -35,13 +39,18 @@ class SpeciesSearchViewModel(
         repository.observeAllSpecies(),
         savedStateHandle.getStateFlow(KEY_QUERY, ""),
         savedStateHandle.getStateFlow(KEY_PATTERNS, ""),
-    ) { all, query, patternNames ->
-        val patterns = patternNames.toPatterns()
+        savedStateHandle.getStateFlow(KEY_DENTITIONS, ""),
+    ) { all, query, patternNames, dentitionNames ->
+        val patterns = patternNames.toEnumSet<ColorPattern>()
+        val dentitions = dentitionNames.toEnumSet<Dentition>()
         SpeciesSearchUiState(
             loading = false,
             query = query,
             selectedPatterns = patterns,
-            results = all.filter { it.matches(query) && it.hasAnyPattern(patterns) },
+            selectedDentitions = dentitions,
+            results = all.filter {
+                it.matches(query) && it.hasAnyPattern(patterns) && it.hasAnyDentition(dentitions)
+            },
             total = all.size,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpeciesSearchUiState())
@@ -50,12 +59,16 @@ class SpeciesSearchViewModel(
         savedStateHandle[KEY_QUERY] = query
     }
 
-    fun onPatternToggle(pattern: ColorPattern) {
-        val current = savedStateHandle.get<String>(KEY_PATTERNS).orEmpty().toPatterns()
-        val updated = if (pattern in current) current - pattern else current + pattern
-        savedStateHandle[KEY_PATTERNS] = updated.joinToString(",") { it.name }
+    fun onPatternToggle(pattern: ColorPattern) = toggle(KEY_PATTERNS, pattern)
+
+    fun onDentitionToggle(dentition: Dentition) = toggle(KEY_DENTITIONS, dentition)
+
+    private inline fun <reified E : Enum<E>> toggle(key: String, value: E) {
+        val current = savedStateHandle.get<String>(key).orEmpty().toEnumSet<E>()
+        val updated = if (value in current) current - value else current + value
+        savedStateHandle[key] = updated.joinToString(",") { it.name }
     }
 }
 
-private fun String.toPatterns(): Set<ColorPattern> =
-    split(",").mapNotNull { name -> ColorPattern.entries.find { it.name == name } }.toSet()
+private inline fun <reified E : Enum<E>> String.toEnumSet(): Set<E> =
+    split(",").mapNotNull { name -> enumValues<E>().find { it.name == name } }.toSet()

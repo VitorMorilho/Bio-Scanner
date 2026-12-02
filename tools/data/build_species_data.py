@@ -108,8 +108,35 @@ DENTITION_BY_FAMILY = {
     "Typhlopidae": "áglifa",
     "Leptotyphlopidae": "áglifa",
     "Anomalepididae": "áglifa",
-    # Colubridae fica sem padrão: tem áglifas e opistóglifas.
+    # Colubridae fica sem padrão de família: tem áglifas e opistóglifas
+    # (ver DENTITION_BY_GENUS).
 }
+# Colubridae (inclui os antigos Dipsadidae) por gênero, conforme o CIATox/SC:
+# opistóglifas são as de presas sulcadas no fundo da boca (falsas-corais,
+# muçuranas, cobras-cipó); boipevas (Xenodon) são citadas como áglifas.
+# Gêneros de classificação controversa (Erythrolamprus, Lygophis, Hydrops...)
+# ficam de fora: preencher à mão no CSV depois de conferir.
+_OPISTHOGLYPHOUS = """
+    Apostolepis Boiruna Calamodontophis Chlorosoma Clelia Coronelaps Drepanoides
+    Elapomorphus Gomesophis Helicops Hydrodynastes Imantodes Leptodeira Leptophis
+    Mussurana Oxybelis Oxyrhopus Paraphimophis Phalotris Philodryas Phimophis
+    Pseudoboa Psomophis Ptychophis Rhachidelus Rhinobothryum Rodriguesophis
+    Siphlophis Tantilla Thamnodynastes Tomodon Tropidodryas Xenoxybelis
+""".split()
+_AGLYPHOUS = """
+    Atractus Chironius Dendrophidion Dipsas Drymarchon Drymobius Drymoluber
+    Echinanthera Mastigodryas Ninia Palusophis Pantherophis Phrynonax Sibon
+    Spilotes Taeniophallus Xenodon
+""".split()
+DENTITION_BY_GENUS = {
+    **{g: "opistóglifa" for g in _OPISTHOGLYPHOUS},
+    **{g: "áglifa" for g in _AGLYPHOUS},
+}
+
+
+def default_dentition(scientific_name, family):
+    genus = scientific_name.split()[0] if scientific_name else ""
+    return DENTITION_BY_FAMILY.get(family) or DENTITION_BY_GENUS.get(genus, "")
 DENTITIONS = {"áglifa", "opistóglifa", "proteróglifa", "solenóglifa"}
 # Valor no CSV → ColorPattern (shared/.../domain/model/ColorPattern.kt).
 COLOR_PATTERNS = {
@@ -296,7 +323,7 @@ def sync_csv(rows, gbif_species):
             **{col: "" for col in CSV_COLUMNS},
             "especie": sp["scientificName"],
             "familia": sp["family"] or "",
-            "denticao": DENTITION_BY_FAMILY.get(sp["family"], ""),
+            "denticao": default_dentition(sp["scientificName"], sp["family"]),
         }
         for sp in gbif_species.values()
         if sp["scientificName"] not in known
@@ -491,7 +518,7 @@ def main():
             "category": "snake",
             "venomous": parse_bool(row["peconhenta"], family in VENOMOUS_FAMILIES),
             "riskLevel": RISK_LEVELS.get(row["risco"].lower(), "UNKNOWN"),
-            "dentition": (row["denticao"] or DENTITION_BY_FAMILY.get(family, "")).lower() or None,
+            "dentition": (row["denticao"] or default_dentition(row["especie"], family)).lower() or None,
             "diet": row["alimentacao"] or None,
             "activityPeriod": row["periodo_atividade"] or None,
             "defensiveBehavior": row["comportamento_defesa"] or None,

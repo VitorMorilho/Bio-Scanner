@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.bioscanner.domain.model.ColorPattern
+import com.bioscanner.domain.model.Dentition
 import com.bioscanner.presentation.common.SpeciesCard
 import com.bioscanner.ui.theme.TextSecondary
 import org.koin.compose.viewmodel.koinViewModel
@@ -54,21 +55,24 @@ fun SpeciesSearchSection(
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
             )
-            // Rola na horizontal: os cinco chips não cabem numa tela estreita.
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ColorPattern.entries.forEach { pattern ->
-                    FilterChip(
-                        selected = pattern in state.selectedPatterns,
-                        onClick = { viewModel.onPatternToggle(pattern) },
-                        label = { Text(pattern.label) },
-                    )
-                }
-            }
+            FilterChipRow(
+                title = "Cor",
+                options = ColorPattern.entries,
+                selected = state.selectedPatterns,
+                label = { it.label },
+                onToggle = viewModel::onPatternToggle,
+            )
+            FilterChipRow(
+                title = "Dentição",
+                options = Dentition.entries,
+                selected = state.selectedDentitions,
+                label = { it.label },
+                onToggle = viewModel::onDentitionToggle,
+            )
+            val filtering = state.query.isNotBlank() ||
+                state.selectedPatterns.isNotEmpty() || state.selectedDentitions.isNotEmpty()
             Text(
-                text = if (state.query.isBlank() && state.selectedPatterns.isEmpty()) {
+                text = if (!filtering) {
                     "${state.total} espécies"
                 } else {
                     "${state.results.size} de ${state.total} espécies"
@@ -101,6 +105,35 @@ fun SpeciesSearchSection(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Linha de chips com um rótulo; rola na horizontal porque os chips não cabem numa tela estreita. */
+@Composable
+private fun <T> FilterChipRow(
+    title: String,
+    options: List<T>,
+    selected: Set<T>,
+    label: (T) -> String,
+    onToggle: (T) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = TextSecondary,
+        )
+        options.forEach { option ->
+            FilterChip(
+                selected = option in selected,
+                onClick = { onToggle(option) },
+                label = { Text(label(option)) },
+            )
         }
     }
 }

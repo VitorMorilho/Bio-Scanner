@@ -1,6 +1,7 @@
 package com.bioscanner.domain.search
 
 import com.bioscanner.domain.model.ColorPattern
+import com.bioscanner.domain.model.Dentition
 import com.bioscanner.domain.model.Species
 
 /**
@@ -21,6 +22,13 @@ fun Species.matches(query: String): Boolean {
  */
 fun Species.hasAnyPattern(selected: Set<ColorPattern>): Boolean =
     selected.isEmpty() || colorPatterns.any { it in selected }
+
+/**
+ * Filtro de dentição, com a mesma regra do de cor: nenhum marcado = todas;
+ * vários = qualquer um deles. Espécie sem dentição conhecida só aparece sem filtro.
+ */
+fun Species.hasAnyDentition(selected: Set<Dentition>): Boolean =
+    selected.isEmpty() || Dentition.fromValue(dentition) in selected
 
 // Sem java.text.Normalizer no iOS: tabela dos acentos usados em português
 // (os nomes vêm do GBIF/CSV em pt-BR e latim, que não tem acento).
