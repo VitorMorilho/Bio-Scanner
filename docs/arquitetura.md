@@ -13,7 +13,7 @@ Versão online (privada): https://claude.ai/artifact/QuPgxwEgxsJMq3KHu96BXc
 - **Registrar foto:** da captura até salvar, com os passos numerados (metadados, estado, `send()`).
 - **Nuvem:** os quatro passos do `ObservationSync` e um segundo diagrama com o ciclo dos estados do registro (`LOCAL`, `PENDING_UPLOAD`, `SYNCED`, `PENDING_DELETE`).
 - **Login:** `AuthViewModel` → `AuthRepository` → Supabase, mais o que acontece ao sair da conta e ao excluí-la.
-- **Glossário:** do script Python até as telas, passando por assets, Room, repositórios e ViewModels.
+- **Glossário:** do script Python até as telas, passando por assets, Room, repositórios e ViewModels. Inclui a busca com filtros por padrão de cor e por tipo de dentição (enum `Dentition`, lido da coluna `species.dentition`).
 - **Classificador:** a peça que ainda não está em uso e a troca de uma linha que vai ligá-la quando o modelo existir.
 - **Atualização:** como o app procura versão nova no GitHub.
 - **Android × iOS:** tabela com as implementações de cada plataforma.

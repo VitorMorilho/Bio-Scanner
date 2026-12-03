@@ -97,7 +97,7 @@ footer{color:var(--mut);font-size:14px}
  <figcaption>As setas de dados apontam para cima (implementa), e as do domínio nunca apontam para presentation ou data. É isso que permite trocar o Room, o Supabase ou o classificador sem mexer nas telas.</figcaption></figure>
  <ul class="cls">
   <li class="k-dom"><b>Species · Observation · CaptureMetadata</b><span>Modelos puros: espécie, registro do usuário e quando/onde a foto foi tirada (<code>GeoPoint</code>, <code>MetadataOrigin</code> PHOTO/DEVICE).</span></li>
-  <li class="k-dom"><b>RiskLevel · ColorPattern · Region</b><span>Enums e modelos do glossário: nível de risco, padrão de cor e estado (UF).</span></li>
+  <li class="k-dom"><b>RiskLevel · ColorPattern · Dentition · Region</b><span>Enums e modelos do glossário: nível de risco, padrão de cor, tipo de dentição e estado (UF).</span></li>
   <li class="k-dom"><b>SpeciesRepository · ObservationRepository · RegionRepository</b><span>Interfaces que as telas e os casos de uso usam para ler e gravar dados.</span></li>
   <li class="k-dat"><b>BioScannerDatabase</b><span>Banco Room KMP com três tabelas: <code>species</code>, <code>species_region</code> e <code>observation</code> (dados do usuário, que mudam só com migration).</span></li>
  </ul>
@@ -120,7 +120,7 @@ footer{color:var(--mut);font-size:14px}
  <h2>Três tabelas no aparelho; só a de registros guarda dados do usuário</h2>
  <p class="lead">O banco local é o <code>bioscanner.db</code> (Room KMP, versão 5, com SQLite embutido nas duas plataformas). <code>species</code> e <code>species_region</code> são apagadas e recriadas a partir dos assets sempre que o seed muda. Já a <code>observation</code> só muda com <code>Migration</code>, porque guarda os registros do usuário.</p>
  <figure><div class="scroll"><svg class="dg" id="d-db" role="img" aria-label="Tabelas species, species_region e observation do Room, com suas colunas"></svg></div>
- <figcaption><code>?</code> marca coluna que aceita nulo. As colunas curadas da espécie ficam nulas até alguém preencher o <code>especies.csv</code>, e a tela esconde a seção vazia. <code>otherNames</code> e <code>colorPatterns</code> são listas separadas por <code>|</code>. Em cinza estão as colunas que sobraram do fluxo de análise que foi retirado: <code>status</code> é sempre <code>SAVED</code>. <code>observation.speciesId</code> não é FK de propósito, porque o reseed apaga e recria as espécies.</figcaption></figure>
+ <figcaption><code>?</code> marca coluna que aceita nulo. As colunas curadas da espécie ficam nulas até alguém preencher o <code>especies.csv</code>, e a tela esconde a seção vazia. <code>otherNames</code> e <code>colorPatterns</code> são listas separadas por <code>|</code>. <code>dentition</code> guarda o texto em português (“solenóglifa”), que o enum <code>Dentition</code> converte para o filtro do glossário sem precisar de migration. Em cinza estão as colunas que sobraram do fluxo de análise que foi retirado: <code>status</code> é sempre <code>SAVED</code>. <code>observation.speciesId</code> não é FK de propósito, porque o reseed apaga e recria as espécies.</figcaption></figure>
  <figure><div class="scroll"><svg class="dg" id="d-cloud" role="img" aria-label="Tabelas do Supabase: auth.users, profiles e observations, e o bucket de fotos"></svg></div>
  <figcaption>No Supabase (pasta <code>supabase/migrations/</code>), toda tabela com dados do usuário referencia <code>auth.users(id) ON DELETE CASCADE</code> e é protegida por RLS. O bucket não tem cascade, então a Edge Function <code>delete-account</code> apaga as fotos antes de excluir a conta.</figcaption></figure>
  <h2 style="font-size:24px;margin-top:8px">Como cada coluna do registro vai para a nuvem</h2>
@@ -194,7 +194,9 @@ footer{color:var(--mut);font-size:14px}
  <ul class="cls">
   <li class="k-dat"><b>SpeciesEntity · SpeciesRegionEntity</b><span>Tabela plana de espécies + join N:N espécie × UF com contagem de ocorrências no GBIF.</span></li>
   <li class="k-dat"><b>SpeciesMapper</b><span>Entidade → <code>Species</code>, com <code>RiskLevel</code> e <code>ColorPattern</code>.</span></li>
-  <li class="k-dom"><b>SpeciesSearch</b><span>Regra de busca e filtro (nome popular, científico, cor).</span></li>
+  <li class="k-dom"><b>SpeciesSearch</b><span>Regras de busca e filtro: nome popular ou científico, padrão de cor (<code>hasAnyPattern</code>) e dentição (<code>hasAnyDentition</code>). Nenhum filtro marcado mostra todas as espécies; com vários marcados, basta a espécie ter um deles.</span></li>
+  <li class="k-dom"><b>Dentition</b><span>Áglifa, opistóglifa, proteróglifa e solenóglifa (critérios do CIATox/SC). Espécie sem dentição conhecida só aparece quando o filtro não está em uso.</span></li>
+  <li class="k-ui"><b>SpeciesSearchViewModel · FilterChipRow</b><span>O ViewModel guarda os filtros no <code>SavedStateHandle</code>. As linhas de chips “Cor” e “Dentição” usam o mesmo componente.</span></li>
   <li class="k-ui"><b>RegionMap · Projection</b><span>Desenha os 27 estados; responde a toques no mapa e aos chips de UF.</span></li>
   <li class="k-ui"><b>SpeciesCard · VenomousBadge · DisclaimerBanner</b><span>Componentes reutilizados; o aviso de segurança é obrigatório.</span></li>
   <li class="k-ui"><b>ImageLoader · ImageCache</b><span>Carrega as fotos dos assets com um cache LRU pequeno, sem biblioteca de imagem.</span></li>
@@ -288,8 +290,8 @@ auth:{W:960,H:360,
 glo:{W:960,H:470,
  n:[N('py',20,20,220,'ext','build_species_data.py','GBIF, iNaturalist, CSV'),N('as',270,20,200,'dat','assets/','seed, mapa, fotos .webp'),N('scb',500,20,200,'dat','SeedingCallback','ao abrir o banco'),N('room',730,20,210,'dat','Room','species + species_region'),
   N('rr',270,150,200,'dat','AssetRegionRepository','lê br_states.json'),N('sri',500,150,200,'dat','SpeciesRepositoryImpl','SpeciesMapper'),N('dao',730,150,210,'dat','SpeciesDao','consultas SQL'),
-  N('rvm',270,280,200,'ui','RegionViewModel','estado escolhido'),N('ssvm',500,280,200,'ui','SpeciesSearchViewModel','SpeciesSearch'),N('sdvm',730,280,210,'ui','SpeciesDetailViewModel','GetSpeciesByIdUseCase'),
-  N('gl',20,400,220,'ui','GlossaryScreen','abas espécie / região'),N('rs',270,400,200,'ui','RegionSection','RegionMap (27 estados)'),N('ss',500,400,200,'ui','SpeciesSearchSection','busca por nome'),N('sd',730,400,210,'ui','SpeciesDetailScreen','ficha + aviso de segurança')],
+  N('rvm',270,280,200,'ui','RegionViewModel','estado escolhido'),N('ssvm',500,280,200,'ui','SpeciesSearchViewModel','busca, cor e dentição'),N('sdvm',730,280,210,'ui','SpeciesDetailViewModel','GetSpeciesByIdUseCase'),
+  N('gl',20,400,220,'ui','GlossaryScreen','abas espécie / região'),N('rs',270,400,200,'ui','RegionSection','RegionMap (27 estados)'),N('ss',500,400,200,'ui','SpeciesSearchSection','busca + chips de filtro'),N('sd',730,400,210,'ui','SpeciesDetailScreen','ficha + aviso de segurança')],
  e:[['py','as',''],['as','scb',''],['scb','room',''],['as','rr','lê',{as:'b',bs:'t',x:370}],['room','dao','',{as:'b',bs:'t',x:835}],['dao','sri','',{as:'l',bs:'r'}],
   ['rr','rvm','',{as:'b',bs:'t',x:320}],['sri','rvm','',{pts:[[540,206],[540,243],[420,243],[420,280]]}],['sri','ssvm','',{as:'b',bs:'t',x:600}],['sri','sdvm','',{pts:[[680,206],[680,243],[800,243],[800,280]]}],
   ['rvm','rs','',{as:'b',bs:'t',x:370}],['ssvm','ss','',{as:'b',bs:'t',x:600}],['sdvm','sd','',{as:'b',bs:'t',x:835}],['gl','rs','']]},
@@ -338,7 +340,7 @@ const draw=(id,d)=>{
 };
 const T={
 db:{W:960,H:470,
- t:[{id:'sp',x:20,y:20,w:320,k:'dat',t:'species',s:'vem do seed',c:[['id','TEXT · PK'],['scientificName','TEXT'],['popularName','TEXT?'],['family','TEXT'],['category','TEXT'],['venomous','BOOLEAN'],['riskLevel','TEXT'],['description','TEXT?'],['geographicDistribution','TEXT?'],['firstAidProcedure','TEXT?'],['referenceImagePath','TEXT?'],['classifierLabel','TEXT?'],['gbifKey','INTEGER?'],['otherNames','TEXT (lista |)'],['dentition','TEXT?'],['diet','TEXT?'],['activityPeriod','TEXT?'],['defensiveBehavior','TEXT?'],['imageCredit','TEXT?'],['colorPatterns','TEXT (lista |)']]},
+ t:[{id:'sp',x:20,y:20,w:320,k:'dat',t:'species',s:'vem do seed',c:[['id','TEXT · PK'],['scientificName','TEXT'],['popularName','TEXT?'],['family','TEXT'],['category','TEXT'],['venomous','BOOLEAN'],['riskLevel','TEXT'],['description','TEXT?'],['geographicDistribution','TEXT?'],['firstAidProcedure','TEXT?'],['referenceImagePath','TEXT?'],['classifierLabel','TEXT?'],['gbifKey','INTEGER?'],['otherNames','TEXT (lista |)'],['dentition','TEXT? (enum)'],['diet','TEXT?'],['activityPeriod','TEXT?'],['defensiveBehavior','TEXT?'],['imageCredit','TEXT?'],['colorPatterns','TEXT (lista |)']]},
   {id:'sr',x:390,y:20,w:220,k:'dat',t:'species_region',s:'N:N',c:[['speciesId','TEXT · PK · FK'],['regionId','TEXT · PK'],['occurrences','INTEGER']]},
   {id:'br',x:390,y:190,w:220,k:'ext',t:'br_states.json',s:'asset, não é tabela',c:[['sigla (UF)','27 estados'],['nome','texto'],['contorno','polígono']]},
   {id:'ob',x:660,y:20,w:280,k:'dat',t:'observation',s:'dados do usuário',c:[['id','INTEGER · PK auto'],['photoPath','TEXT'],['takenAt','INTEGER (ms)'],['takenAtOrigin','TEXT'],['latitude','REAL?'],['longitude','REAL?'],['locationOrigin','TEXT?'],['createdAt','INTEGER (ms)'],['remoteId','TEXT? · único'],['userId','TEXT?'],['syncState','TEXT = LOCAL'],['status','TEXT',1],['speciesId','TEXT?',1],['confidence','REAL?',1]]}],
